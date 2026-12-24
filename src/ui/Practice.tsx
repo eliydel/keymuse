@@ -4,6 +4,7 @@ import {
   useState,
   useRef,
   useEffect,
+  useMemo,
   type RefObject,
   type CSSProperties,
 } from 'react'
@@ -24,16 +25,20 @@ import {
   Check,
   ArrowRight,
   Volume2,
+  BookOpen,
 } from 'lucide-react'
 import {
   cleanText,
+  customLimit,
   lessons,
   mistakes,
   durationLabel,
   type Result,
   type Session,
 } from '../typing/session.ts'
+import { readingsFor } from '../typing/readings.ts'
 import type { LessonState } from '../typing/useSession.ts'
+import { TempoMeter } from '../music/TempoMeter.tsx'
 import { boards, type BoardId } from '../keyboard/layouts.ts'
 import {
   type Design,
@@ -72,7 +77,8 @@ const TextTrack = memo(function TextTrack({
   let word: { text: string; pos: number }[] = []
   chars.forEach((text, i) => {
     word.push({ text, pos: first + i })
-    if (text === ' ' || s.unit === '字/分' || word.length >= 16) {
+    const punctuation = /^[，。！？、）》」】]$/u.test(chars[i + 1] ?? '')
+    if (text === ' ' || (s.unit === '字/分' && !punctuation) || word.length >= 16) {
       blocks.push(word)
       word = []
     }
@@ -114,6 +120,7 @@ const TextTrack = memo(function TextTrack({
                 <span
                   key={pos}
                   ref={cur ? cursor : undefined}
+                  data-phrase-end={s.phraseEnd(pos) || undefined}
                   className={
                     cur
                       ? rejected
@@ -166,6 +173,12 @@ export function Summary({
     <Dialog title={item.completedSong ? '一曲完成' : '练习完成'} close={retry} focusTitle>
       <div className="result-head">
         <strong>{item.pace}</strong> {item.unit}
+        {item.peakTempo && (
+          <div className="result-tempo">
+            <Music2 />
+            最高曲速 <b>{item.peakTempo.toFixed(2)}×</b>
+          </div>
+        )}
       </div>
       <div className="result-lines">
         <div>
@@ -210,6 +223,8 @@ type PracticeProps = {
     active: boolean
     name: string
     follow: () => void
+    rate: number
+    ceiling: number
   }
   panelOpen: boolean
   mobileKey: (text: string) => void
@@ -241,11 +256,6 @@ export function Practice({
 }: PracticeProps) {
   const { s, stats } = l
   const resumeButton = useRef<HTMLButtonElement>(null)
-  // A native dialog returns focus to its opener. During a paused exercise
-  // Enter should resume typing instead of immediately opening that dialog again.
-  useEffect(() => {
-    if (!panelOpen) resumeButton.current?.focus({ preventScroll: true })
-  }, [panelOpen])
   const [custom, setCustom] = useState(false)
   const [source, setSource] = useState(s.config.custom)
   const [composing, compose] = useState('')
@@ -259,6 +269,10 @@ export function Practice({
   useEffect(() => {
     const el = field.current!
     el.value = prefix
+    delete el.dataset.composing
+    composingRef.current = false
+    lastComposition.current = { value: '', time: -500 }
+    compose('')
     const before = (e: InputEvent) => {
       if (e.isComposing || composingRef.current) return
       if (e.inputType === 'deleteContentBackward' && e.cancelable) {
@@ -268,8 +282,10 @@ export function Practice({
     }
     el.addEventListener('beforeinput', before)
     return () => el.removeEventListener('beforeinput', before)
-  }, [s, field])
-  const valid = cleanText(source)
+  }, [s, field, panelOpen, custom])
+  const valid = useMemo(() => cleanText(source), [source])
+  const library = readingsFor(s.config.lesson)
+  const current = library[s.article]
   function focus() {
     field.current?.focus({ preventScroll: true })
   }
@@ -291,9 +307,14 @@ export function Practice({
     if (!song.active) song.follow()
     l.reset({ duration: 'song' })
   }
-  useEffect(() => {
-    if (matchMedia('(pointer:fine)').matches && !custom && !l.done) focus()
-  }, [s, s.state, custom, l.done])
+  // A modal returns focus to the toolbar. Restore the text field for
+  // the next IME composition or the resume button if practice paused.
+  useLayoutEffect(() => {
+    if (panelOpen || custom || l.done || document.querySelector('.pop-button[aria-expanded="true"]')) return
+    if (s.state === 'paused') {
+      resumeButton.current?.focus({ preventScroll: true })
+    } else if (matchMedia('(pointer:fine)').matches) focus()
+  }, [s, s.state, custom, l.done, panelOpen])
   return (
     <>
       <section className="practice-panel" aria-label="打字练习">
@@ -340,6 +361,38 @@ export function Practice({
             </div>
           </div>
           <div className="lesson-controls">
+            {current && (
+              <Pop
+                title="选择篇目"
+                right
+                onOpen={l.pause}
+                triggerClass="reading-button"
+                menuClass="reading-list"
+                label={
+                  <>
+                    <BookOpen />
+                    <span>{current.title}</span>
+                  </>
+                }
+              >
+                {(close) =>
+                  library.map((item, article) => (
+                    <MenuOption
+                      key={item.title}
+                      active={article === s.article}
+                      onClick={() => {
+                        close()
+                        if (s.article !== article) l.reset({ article })
+                        else if (s.state === 'ready') focus()
+                      }}
+                    >
+                      <span>{item.title}</span>
+                      <small>{item.count}</small>
+                    </MenuOption>
+                  ))
+                }
+              </Pop>
+            )}
             <Pop
               title="练习内容"
               right
@@ -395,6 +448,8 @@ export function Practice({
         <div className="prompt">
           <textarea
             aria-label="练习输入框"
+            lang={s.unit === '字/分' ? 'zh-CN' : 'en'}
+            inputMode="text"
             spellCheck="false"
             ref={field}
             autoCapitalize="none"
@@ -402,16 +457,22 @@ export function Practice({
             autoCorrect="off"
             onPaste={(e) => e.preventDefault()}
             onDrop={(e) => e.preventDefault()}
-            onCompositionStart={() => {
+            onCompositionStart={(e) => {
+              e.currentTarget.dataset.composing = 'true'
               composingRef.current = true
             }}
             onCompositionUpdate={(e) => compose(e.data)}
             onCompositionEnd={(e) => {
+              delete e.currentTarget.dataset.composing
+              const active =
+                composingRef.current && !panelOpen && !custom && !l.done && s.state !== 'paused'
               composingRef.current = false
               const value = (e.data || '').replaceAll(prefix, '')
               lastComposition.current = { value, time: performance.now() }
-              if (!/^[\p{Script=Han}]+$/u.test(value)) mobileKey(value)
-              l.commit(value)
+              if (active && value) {
+                if (!/^[\p{Script=Han}]+$/u.test(value)) mobileKey(value)
+                l.commit(value)
+              }
               e.currentTarget.value = prefix
               compose('')
             }}
@@ -422,10 +483,11 @@ export function Practice({
               const value = el.value.replaceAll(prefix, '')
               const previous = lastComposition.current
               const repeated =
-                /composition/i.test(event.inputType) &&
+                (/composition/i.test(event.inputType) || event.inputType === 'insertText') &&
                 value === previous.value &&
                 performance.now() - previous.time < 100
-              if (!repeated && value) {
+              if (repeated) previous.time = -500
+              if (!panelOpen && !custom && !l.done && !repeated && value) {
                 mobileKey(value)
                 l.commit(value.replace(/\n/g, ' '))
               } else if (event.inputType === 'deleteContentBackward') l.erase()
@@ -489,13 +551,19 @@ export function Practice({
             )
           ) : s.state === 'ready' ? (
             <button onClick={focus}>
-              <Keyboard /> {s.unit === '字/分' ? '切换到中文输入法，输入首字开始' : '直接打字开始练习'}
+              <Keyboard />{' '}
+              {s.config.lesson === 'zhPhrases'
+                ? '只打汉字，词组间不用按空格'
+                : s.unit === '字/分'
+                  ? '切换到中文输入法，输入首字开始'
+                  : '直接打字开始练习'}
             </button>
           ) : (
             <span>
               {s.config.duration ? stats.correct + ' 个正确字符' : s.typed.length + ' / ' + s.text.length}
             </span>
           )}
+          {s.state === 'running' && song.rate > 0 && <TempoMeter rate={song.rate} ceiling={song.ceiling} />}
           {s.state === 'running' && (
             <button onClick={l.finish}>
               <Square />
@@ -612,7 +680,8 @@ export function Practice({
             placeholder="粘贴喜欢的段落，支持中英文和标点。"
           />
           <div className="custom-count">
-            合并连续空白，保留前 1,800 个字符 · {Array.from(valid).length} / 1,800
+            合并连续空白，保留前 {customLimit.toLocaleString('en-US')} 个字符 · {Array.from(valid).length} /{' '}
+            {customLimit.toLocaleString('en-US')}
           </div>
           <div className="action-row">
             <button className="button secondary" onClick={close}>

@@ -34,6 +34,17 @@
 .music-help {
   margin: 10px 0 13px;
 }
+.music-sheet .smooth-option {
+  margin: 12px 0;
+  font-size: 13px;
+}
+.music-sheet .smooth-option > :last-child {
+  flex-shrink: 0;
+}
+.music-sheet .smooth-option .music-help {
+  margin: 2px 0 0;
+  color: var(--sub);
+}
 .music-list {
   display: grid;
   gap: 6px;
@@ -94,6 +105,7 @@
 }
 .music-tools {
   margin-top: 6px;
+  flex-wrap: wrap;
 }
 .music-tools button.small-link {
   padding-inline: 4px;
@@ -109,6 +121,11 @@
 }
 .music-footnote {
   margin: 1px 0 13px;
+  min-height: 21px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 5px;
 }
 .music-mix {
   padding: 14px 0;
@@ -177,17 +194,94 @@
 }
 .music-levels {
   display: inline-flex;
+  position: relative;
   gap: 2px;
   height: 21px;
   align-items: center;
   justify-content: center;
+}
+.level-rate {
+  position: absolute;
+  top: 100%;
+  left: 50%;
+  transform: translateX(-50%);
+  font-size: 10px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.tempo-meter,
+.tempo-meter > span,
+.result-tempo {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  color: var(--pink);
+  white-space: nowrap;
+}
+.tempo-meter {
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+.tempo-meter b {
+  min-width: 3.1em;
+  text-align: right;
+  font-weight: 750;
+  color: var(--ink);
+}
+.tempo-meter > span {
+  align-items: flex-end;
+  gap: 2px;
+}
+.tempo-meter i {
+  width: 2px;
+  border-radius: 2px;
+  background: var(--line);
+  transition: background 0.12s;
+}
+.tempo-meter .lit {
+  background: currentColor;
+}
+.result-tempo {
+  display: flex;
+  justify-content: center;
+  font-size: 14px;
+  margin-top: 4px;
+}
+.result-tempo svg {
+  width: 17px;
+  height: 17px;
+}
+.track-info .tempo-meter {
+  margin-left: auto;
+  margin-right: clamp(15px, 2.5vw, 36px);
+}
+@media (max-width: 540px) {
+  .track-info .tempo-meter {
+    gap: 2px;
+    margin-right: 9px;
+    font-size: 12px;
+  }
+  .track-info .tempo-meter > span {
+    display: none;
+  }
+  .track-info:has(.tempo-meter) .song-info span {
+    max-width: 12vw;
+  }
+  .tempo-meter b {
+    color: var(--pink);
+  }
+}
+@media (max-width: 380px) {
+  .track-info:has(.tempo-meter) .song-info span {
+    display: none;
+  }
 }
 .music-levels i {
   height: 16px;
   width: 2px;
   border-radius: 3px;
   background: currentColor;
-  animation: levels 0.49s ease-in-out alternate infinite;
+  animation: levels var(--pulse, 0.49s) ease-in-out alternate infinite;
 }
 .music-levels i:nth-child(2) {
   animation-delay: -0.42s;

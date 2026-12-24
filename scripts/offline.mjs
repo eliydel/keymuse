@@ -1,4 +1,4 @@
-import { readFileSync, writeFileSync, readdirSync } from 'node:fs'
+import { existsSync, mkdirSync, readFileSync, writeFileSync, readdirSync } from 'node:fs'
 import { dirname, extname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import assert from 'node:assert/strict'
@@ -11,6 +11,7 @@ const mime = {
   '.png': 'image/png',
   '.webp': 'image/webp',
   '.mp3': 'audio/mpeg',
+  '.wav': 'audio/wav',
 }
 function url(file) {
   const type = mime[extname(file)]
@@ -28,6 +29,8 @@ assert(Object.keys(assets).length >= 8, 'A keyboard preview is missing')
 const music = readdirSync(join(dist, 'music')).filter((f) => f.endsWith('.mp3'))
 assert.equal(music.length, 3, 'The three licensed recordings must be present')
 for (const file of music) assets['music/' + file] = url(join(dist, 'music', file))
+assets['music/chime.wav'] = url(join(dist, 'music', 'chime.wav'))
+assets['switches/keys.wav'] = url(join(dist, 'switches', 'keys.wav'))
 
 const licenses = [
   'react',
@@ -45,13 +48,15 @@ const licenses = [
   )
 })
 licenses.push('Noto Sans SC (subset)\n\n' + text(join(dist, 'fonts', 'OFL-NotoSansSC.txt')))
+licenses.push(text(join(dist, 'switches', 'CREDITS.txt')))
 licenses.push(
   [
     'Music Box Theme, Clear Waters, Heartwarming by Kevin MacLeod (incompetech.com)',
     'Licensed under Creative Commons Attribution 4.0 https://creativecommons.org/licenses/by/4.0/',
     'Originals https://incompetech.com/music/royalty-free/',
     'Changes include mono mixdown, normalisation, MP3 transcoding and excerpt playback.',
-    'The interactive mode adds sustain, a pitch glide on note releases and stereo ambience.',
+    'Interactive playback uses keystroke-controlled tempo, fades, sustain, pitch glides and stereo ambience.',
+    'The per-key chime and missed-note slide reuse 2.664–3.109 s from Music Box Theme, faded and transposed.',
   ].join('\n'),
 )
 const notice = licenses.join('\n\n' + '-'.repeat(64) + '\n\n')
@@ -75,9 +80,7 @@ single = single.replace(/<script type="module"[^>]*src="([^"]+)"[^>]*><\/script>
   js++
   const body = text(resolve(dist, path))
   return (
-    '<script type="application/json" id="keymuse-assets">' +
-    JSON.stringify(assets) +
-    '</script>\n' +
+    '<script type="application/json" id="keymuse-assets"></script>\n' +
     '<script type="module">' +
     embed(body) +
     '</script>'
@@ -95,6 +98,19 @@ single = single.replace(
   '</body>',
   () => '<script type="text/plain" id="third-party-notices">' + embed(notice) + '</script>\n</body>',
 )
+// The owner's recording stays outside public/, dist/ and the source ZIP.
+// Only the local double-click edition knows that the recording is present.
+const edition = (files) =>
+  single.replace('id="keymuse-assets">', () => 'id="keymuse-assets">' + JSON.stringify(files))
+const personal = join(root, '诀别书 - 邓垚.mp3')
+if (existsSync(personal)) {
+  mkdirSync(join(root, 'output'), { recursive: true })
+  writeFileSync(join(root, 'output', 'KeyMuse-通用版.html'), edition(assets))
+  single = edition({ ...assets, 'music/farewell.mp3': url(personal) }).replace(
+    'id="third-party-notices">',
+    'id="third-party-notices">诀别书 · 邓垚 — 个人本地录音文件，仅供自用，未纳入下列授权。\n\n',
+  )
+} else single = edition(assets)
 writeFileSync(join(root, 'KeyMuse.html'), single)
 console.log(
   'KeyMuse.html  ' + (Buffer.byteLength(single) / 1024 / 1024).toFixed(2) + ' MiB, self-contained',

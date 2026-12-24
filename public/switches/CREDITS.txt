@@ -1,0 +1,43 @@
+KeyMuse keyboard samples and six-switch listening demo
+
+Keyboard sounds from Mechvibes (https://mechvibes.com)
+Copyright (c) Hai Nguyen. CC BY 4.0 https://creativecommons.org/licenses/by/4.0/
+Original recordings of Cherry MX Red (ABS), Brown (PBT) and Blue (PBT).
+https://github.com/hainguyents13/mechvibes/tree/7074575c7af03f9ea644e8fee3cdbd564b453a0f/soundpacks/keyboard
+Source folders: cherrymx-red-abs, cherrymx-brown-pbt, cherrymx-blue-pbt.
+Use config.json and sound.ogg in each folder.
+
+Attack Shark X68 HE by Yaman, version 1, distributed via Mechvibes.
+CC BY 4.0 https://creativecommons.org/licenses/by/4.0/
+https://mechvibes.com/sound-packs/yaman-attack-shark-x68-he-68
+Source folder: yaman-attack-shark-x68-he-68, config.json and concatenated_audio.wav.
+This community recording has its own license, separate from the built-in packs.
+
+Button Sounds by Josh Comeau, version 1.0.2, MIT license below.
+https://buttons.joshwcomeau.com/  https://github.com/joshwcomeau/button-sounds
+https://registry.npmjs.org/button-sounds/-/button-sounds-1.0.2.tgz
+Hi75 with LEOBOG Reaper switches for the creamy sound, and UHK60 v2 with
+Silent Pink switches for quiet typing. These are the original recording
+setups. The sound of a switch also depends on the case and the keycaps.
+Source folder: buttons, with package/assets/{hi75,uhk}-{soft,medium,space}.mp3.
+
+Changes by KeyMuse: excerpts, press/release editing, mono mixdown,
+resampling to 44.1 kHz, filtering, level matching, fades and key mapping.
+The Hi75 samples were also slowed by 5% for a slightly lower tone.
+Some keys share samples. Slight speed variation during interactive playback.
+Source recordings retain their respective licenses. No endorsement is implied.
+
+Optional rebuild of the samples, using the folders listed above under one
+directory: python scripts/prepare-switches.py path/to/source-directory
+The normal build uses the bundled WAV and sample index with no downloads.
+
+MIT License
+
+Copyright (c) 2026-present Josh Comeau
+
+Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated documentation files (the "Software"), to deal in the Software without restriction, including without limitation the rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and to permit persons to whom the Software is furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.

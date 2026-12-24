@@ -1,26 +1,53 @@
 import { clamp, type Slice } from './tracks.ts'
 
-/** Three short intervals qualify, but a single break between words shouldn't
- * stop the performance. All times in this class are milliseconds. */
+import { normalRelease } from './tempo.ts'
+
+/** Four strokes within one second, with no intervening stop. */
 export class Cadence {
   private presses: number[] = []
-  private slowIntervals = 0
   flowing = false
-  hit(now: number) {
+  hit(now: number, release = normalRelease) {
     const gap = now - (this.presses.at(-1) ?? -Infinity)
-    if (gap >= 1800) this.reset()
+    if (gap >= release) this.reset()
     this.presses.push(now)
     this.presses = this.presses.filter((t) => now - t <= 1000).slice(-4)
-    this.slowIntervals = gap > 540 ? this.slowIntervals + 1 : 0
     if (this.presses.length === 4) this.flowing = true
-    if (this.slowIntervals >= 2) this.flowing = false
     return this.flowing
   }
   reset() {
     this.presses = []
-    this.slowIntervals = 0
     this.flowing = false
   }
+}
+
+/** In an open phrase the incoming key adds a voice. Leave the audible gain
+ * alone and move only the future fade. If the player comes back mid-fade,
+ * recover from that exact level instead of jumping from silence to full. */
+export function sustainPhrase(
+  gain: AudioParam,
+  now: number,
+  previousFade: number,
+  end: number,
+  fade: number,
+) {
+  if (previousFade > now) {
+    gain.cancelScheduledValues(previousFade)
+  } else {
+    if (typeof gain.cancelAndHoldAtTime === 'function') gain.cancelAndHoldAtTime(now)
+    else {
+      const value = gain.value
+      gain.cancelScheduledValues(now)
+      gain.setValueAtTime(value, now)
+    }
+    gain.linearRampToValueAtTime(1, now + (previousFade ? 0.055 : 0.009))
+  }
+  // Half-cosine approximation. The complete fade stays inside the chosen
+  // stop time, including sustain, backing track and room reflections.
+  gain.setValueAtTime(1, end - fade)
+  gain.linearRampToValueAtTime(0.854, end - fade * 0.75)
+  gain.linearRampToValueAtTime(0.146, end - fade * 0.25)
+  gain.linearRampToValueAtTime(0, end)
+  return end - fade
 }
 
 export function noteAt(notes: readonly Slice[], sec: number) {

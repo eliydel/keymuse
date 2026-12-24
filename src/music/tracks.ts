@@ -1,4 +1,15 @@
+import { embedded } from '../assets.ts'
+
+const personal = embedded('music/farewell.mp3')
+const farewell = {
+  id: 'farewell',
+  name: '诀别书',
+  title: '邓垚 · 本机默认',
+  detail: '钢琴',
+  isrc: '',
+} as const
 export const tracks = [
+  ...(personal ? [farewell] : []),
   {
     id: 'music-box',
     title: 'Music Box Theme',
@@ -10,25 +21,50 @@ export const tracks = [
   { id: 'heartwarming', title: 'Heartwarming', name: '流动琴键', detail: '流动钢琴', isrc: 'USUAN1100207' },
 ] as const
 export type Song = (typeof tracks)[number]['id'] | 'local'
+export const gapOptions = [0, 0.5, 0.6, 0.9, 1.2] as const
+export type TempoProfile = {
+  reference: number
+  base: number
+  slope: number
+  ceiling: number
+  stopAfter: (typeof gapOptions)[number]
+}
+export const recommendedTempo: TempoProfile = {
+  reference: 6,
+  base: 0.9,
+  slope: 0.1,
+  ceiling: 2,
+  stopAfter: 0,
+}
 export type MusicPrefs = {
   enabled: boolean
   mode: 'keys' | 'loop'
   track: Song
   volume: number
+  smooth: boolean
   motion: boolean
   glide: number
+  tempo: TempoProfile
 }
 export const musicDefaults: MusicPrefs = {
   enabled: true,
   mode: 'keys',
-  track: 'clear-waters',
+  track: personal ? 'farewell' : 'clear-waters',
   volume: 0.46,
+  smooth: true,
   motion: true,
   glide: 0.49,
+  tempo: recommendedTempo,
 }
 export function sourceURL(id: string) {
   const song = tracks.find((t) => t.id === id)
+  if (!song?.isrc) return undefined
   return 'https://incompetech.com/music/royalty-free/index.html?isrc=' + song?.isrc
+}
+
+export function openingTrack(saved: Song | undefined): Song {
+  if (personal) return 'farewell'
+  return tracks.find((t) => t.id === saved)?.id ?? musicDefaults.track
 }
 export const clamp = (n: number, a: number, b: number) => Math.max(a, Math.min(n, b))
 

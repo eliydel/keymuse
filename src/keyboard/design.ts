@@ -138,6 +138,7 @@ export const switches = [
   {
     id: 'cream',
     name: '奶油轴',
+    recording: 'LEOBOG Hi75 · Reaper',
     color: '#ffcc75',
     feel: '线性 · 温润饱满',
     travel: 0.17,
@@ -149,6 +150,7 @@ export const switches = [
   {
     id: 'red',
     name: '红轴',
+    recording: 'Cherry MX Red · ABS',
     color: '#ff7174',
     feel: '线性 · 轻快干净',
     travel: 0.18,
@@ -160,6 +162,7 @@ export const switches = [
   {
     id: 'brown',
     name: '茶轴',
+    recording: 'Cherry MX Brown · PBT',
     color: '#c58b65',
     feel: '段落 · 细腻沙沙',
     travel: 0.16,
@@ -171,6 +174,7 @@ export const switches = [
   {
     id: 'blue',
     name: '青轴',
+    recording: 'Cherry MX Blue · PBT',
     color: '#48befc',
     feel: '段落 · 清脆咔哒',
     travel: 0.18,
@@ -182,6 +186,7 @@ export const switches = [
   {
     id: 'silent',
     name: '静音轴',
+    recording: 'UHK60 v2 · Silent Pink',
     color: '#bfaaf3',
     feel: '线性 · 低沉柔和',
     travel: 0.15,
@@ -193,6 +198,7 @@ export const switches = [
   {
     id: 'magnet',
     name: '磁轴',
+    recording: 'Attack Shark X68 HE',
     color: '#4bdbbe',
     feel: '线性 · 短促利落',
     travel: 0.115,

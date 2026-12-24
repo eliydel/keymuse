@@ -4,6 +4,7 @@ import { ArrowLeftRight, Keyboard as KeyboardIcon, Volume2, VolumeX } from 'luci
 import { useMusic, MusicDialog } from './music/Music.tsx'
 import { tracks } from './music/tracks.ts'
 import { KeySound } from './keyboard/sound.ts'
+import { asset } from './assets.ts'
 import { Keyboard, type Viewer } from './keyboard/Keyboard.tsx'
 import { allKeys, boards, findCode, type BoardId } from './keyboard/layouts.ts'
 import { defaultView, galleryView, getScene, getSwitch, type View, type Switch } from './keyboard/design.ts'
@@ -36,10 +37,12 @@ function App() {
   const keys = useRef<Viewer>(null)
   const field = useRef<HTMLTextAreaElement>(null)
   const [audio] = useState(() => new KeySound())
+  useEffect(() => {
+    void audio.prepare(asset('switches/keys.wav'))
+  }, [audio])
   const control = useBoard()
   const { design: d, change } = control
   const { volume, muted, strict, hint, artPic } = preferences
-  const l = useSession(strict)
   const notify = useCallback((v: string) => {
     window.clearTimeout(clear.current)
     setToast(v)
@@ -49,26 +52,38 @@ function App() {
     gallery = page === 'gallery',
     practice = page === 'practice'
   const painting = studio && tab === 'paint' && brush.zone === 'single'
+  const testingSwitches = studio && tab === 'sound'
   const setting = (next: Partial<Prefs>) => savePrefs((p) => ({ ...p, ...next }))
   const musicControl = useMusic(audio, muted, () => setting({ muted: false }), notify)
   const { engine: music, music: musicPrefs, enabled: musicEnabled } = musicControl
+  const l = useSession(strict, notify, () => music.mistake())
+  useEffect(() => {
+    if (testingSwitches) music.stop()
+    return () => audio.cancel()
+  }, [testingSwitches, audio, music])
   const songSession = practice && l.s.config.duration === 'song' && !l.done ? l.s : undefined
   const songProgress = music.progress
   const follow = musicEnabled && musicPrefs.mode === 'keys'
   const followSong = () => musicControl.apply({ mode: 'keys' })
+  useEffect(() => {
+    if (practice && !musicOpen) l.s.noteTempo(musicControl.rate)
+  }, [practice, musicOpen, l.s, l.s.state, musicControl.rate])
   useEffect(() => {
     if (!songSession) return
     music.enterSong(songSession)
     return () => music.leaveSong()
   }, [music, songSession])
   useEffect(() => {
-    if (songSession?.state === 'paused') music.pauseSong()
+    if (practice && l.s.state !== 'running') music.pausePractice()
+  }, [practice, l.s, l.s.state, music])
+  useEffect(() => {
     if (songSession?.state === 'running' && songProgress >= 1) l.finishSong()
   }, [music, songSession, songSession?.state, songProgress])
   const lastHardwareKey = useRef(-Infinity)
-  function ring(code: string) {
+  function ring(code: string, at?: number) {
+    if (testingSwitches) return
     if (practice && (l.s.state === 'paused' || l.done)) return
-    const energy = music.strike()
+    const energy = music.strike(at)
     if (musicPrefs.motion && energy !== undefined && musicPrefs.mode === 'keys')
       keys.current?.chime(code, energy)
   }
@@ -77,11 +92,12 @@ function App() {
     const code = findCode(Array.from(text)[0]) || 'Space'
     ring(code)
     keys.current?.press(code)
-    audio.play(getSwitch(d), code)
+    audio.tap(getSwitch(d), code)
     window.setTimeout(() => keys.current?.release(code), 90)
   }
   const pick = (id: BoardId) => {
     if (d.board !== id) {
+      audio.cancel()
       control.pick(id)
       setBare(false)
     }
@@ -92,6 +108,8 @@ function App() {
   }
   function navigate(to: Page) {
     if (to === page) return
+    audio.cancel()
+    if (practice) music.pausePractice()
     l.pause()
     setSpin(false)
     setShift(false)
@@ -112,13 +130,14 @@ function App() {
     if (practice && matchMedia('(pointer:fine)').matches) field.current?.focus({ preventScroll: true })
     else if (document.activeElement instanceof HTMLElement) document.activeElement.blur()
   }
-  function preview(sw: Switch) {
+  function preview(sw: Switch, single = false) {
+    music.stop()
     if (muted || volume === 0) {
-      audio.setVolume((volume || 0.55) * (musicEnabled ? 0.43 : 1), false)
+      audio.setVolume(volume || 0.55, false)
       setting({ volume: volume || 0.55, muted: false })
       notify('已开启键音')
     }
-    audio.preview(sw)
+    audio.preview(sw, single)
   }
   function mute() {
     const next = !muted && (volume > 0 || musicEnabled)
@@ -178,12 +197,8 @@ function App() {
     const wrong = practice && !!value && l.s.next !== value
     keys.current?.press(code, wrong)
     ring(code)
-    const sw = getSwitch(d)
-    audio.play(sw, code)
-    window.setTimeout(() => {
-      keys.current?.release(code)
-      audio.play(sw, code, true)
-    }, 85)
+    audio.tap(getSwitch(d), code)
+    window.setTimeout(() => keys.current?.release(code), 85)
     inputKey(code, value)
   }
   useEffect(() => {
@@ -199,8 +214,9 @@ function App() {
     }
   }, [artPic])
   useEffect(() => {
-    audio.setVolume(musicEnabled ? volume * (musicControl.flowing ? 0.16 : 0.34) : volume, muted)
-  }, [audio, muted, volume, musicEnabled, musicControl.flowing])
+    const mix = musicEnabled && !testingSwitches ? (musicControl.flowing ? 0.4 : 0.6) : 1
+    audio.setVolume(volume, muted, mix)
+  }, [audio, muted, volume, musicEnabled, musicControl.flowing, testingSwitches])
   useEffect(() => {
     const failed = () => notify('浏览器未能保存，当前更改仅在本次打开时有效')
     addEventListener('save-failed', failed)
@@ -224,11 +240,12 @@ function App() {
         }
         return
       }
-      if (e.key === 'Tab') {
-        if (!e.repeat && !practice) ring('Tab')
+      const composing = e.isComposing || e.keyCode === 229 || target.dataset?.composing === 'true'
+      if (!composing && e.key === 'Tab') {
+        if (!e.repeat && !practice) ring('Tab', e.timeStamp)
         return
       }
-      if (e.key === 'Escape') {
+      if (!composing && e.key === 'Escape') {
         if (l.s.state === 'running') l.pause()
         else if (spin) setSpin(false)
         else if (studio && bare) setBare(false)
@@ -263,20 +280,22 @@ function App() {
         navigate('practice')
         return
       }
-      const composing = e.isComposing || e.keyCode === 229
       const value = !composing && Array.from(e.key).length === 1 ? e.key : undefined
       const code = e.code || findCode(e.key) || ''
       if (!e.repeat && allKeys.has(code)) {
         lastHardwareKey.current = performance.now()
-        if (!practice || l.s.state !== 'paused') ring(code)
+        if (!practice || l.s.state !== 'paused') ring(code, e.timeStamp)
         const sw = getSwitch(d)
         const wrong = practice && !!value && value !== l.s.next
         keys.current?.press(code, wrong)
-        audio.play(sw, code)
+        audio.play(sw, code, false, e.timeStamp)
         held.current.set(code, sw)
       }
       if (composing) return
       if (practice && (value || e.key === 'Backspace')) {
+        // Leave printable input to the native text field for Chinese.
+        // The first keydown can precede compositionstart on Windows.
+        if (target === field.current && l.s.unit === '字/分' && value) return
         e.preventDefault()
         inputKey(e.key === 'Backspace' ? 'Backspace' : code, value)
         if (!e.repeat && target !== field.current && matchMedia('(pointer:fine)').matches) focus()
@@ -289,11 +308,12 @@ function App() {
       const sw = held.current.get(code)
       if (sw) {
         keys.current?.release(code)
-        audio.play(sw, code, true)
+        audio.play(sw, code, true, e.timeStamp)
         held.current.delete(code)
       }
     }
     function reset() {
+      audio.cancel()
       keys.current?.release()
       held.current.clear()
     }
@@ -316,6 +336,16 @@ function App() {
         open={navigate}
         musicOn={musicEnabled}
         flowing={musicControl.flowing}
+        rate={musicControl.rate}
+        nextSong={
+          practice && musicEnabled && !l.done
+            ? () => {
+                musicControl.nextSong()
+                // Clicking next should not dismiss an active pinyin candidate.
+                if (l.s.state !== 'paused' && document.activeElement !== field.current) focus()
+              }
+            : undefined
+        }
         music={() => {
           l.pause()
           showMusic(true)
@@ -397,6 +427,8 @@ function App() {
             panelOpen={musicOpen || settings}
             song={{
               progress: songProgress,
+              rate: musicControl.rate,
+              ceiling: musicPrefs.tempo.ceiling,
               active: follow,
               name:
                 tracks.find((t) => t.id === musicPrefs.track)?.name ??
@@ -458,7 +490,7 @@ function App() {
                   max="100"
                   value={muted ? 0 : Math.round(volume * 100)}
                   onChange={(e) => setting({ volume: +e.target.value / 100, muted: false })}
-                  onPointerUp={() => audio.play(getSwitch(d), 'KeyA')}
+                  onPointerUp={() => audio.preview(getSwitch(d), true)}
                 />
                 <small>{muted ? 0 : Math.round(volume * 100)}%</small>
               </div>

@@ -2,9 +2,48 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { switches } from '../src/keyboard/design.ts'
 import { impact } from '../src/keyboard/sound.ts'
+import { AudioStart, maxHitAge } from '../src/audio.ts'
+
+test('a frozen audio device never queues a backlog of key attacks', (t) => {
+  let now = 0
+  t.mock.method(performance, 'now', () => now)
+  const device = Object.assign(new EventTarget(), { state: 'suspended' })
+  const fresh = new AudioStart()
+  const played = []
+  const resume = () => {
+    device.state = 'running'
+    device.dispatchEvent(new Event('statechange'))
+  }
+  for (let key = 0; key < 100; key++) {
+    now += 70
+    assert.equal(
+      fresh.ready(device, now, () => played.push(key)),
+      false,
+    )
+  }
+  resume()
+  assert.deepEqual(played, [99])
+  assert.equal(
+    fresh.ready(device, now, () => {}),
+    true,
+  )
+  assert.equal(
+    fresh.ready(device, now - maxHitAge - 1, () => {}),
+    false,
+  )
+  device.state = 'suspended'
+  fresh.ready(device, now, () => played.push('late'))
+  now += maxHitAge + 1
+  resume()
+  device.state = 'suspended'
+  fresh.ready(device, now, () => played.push('cancelled'))
+  fresh.clear()
+  resume()
+  assert.deepEqual(played, [99])
+})
 
 const energy = (x) => x.reduce((acc, n) => acc + n * n, 0)
-test('six switch sounds are finite, short and distinct at standard sample rates', () => {
+test('fallback switch sounds are finite, short and distinct at standard sample rates', () => {
   for (const rate of [44100, 48000]) {
     const loudness = {}
     for (const s of switches) {

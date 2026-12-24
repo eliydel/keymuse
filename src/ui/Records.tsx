@@ -149,6 +149,7 @@ export function Records({
                     <Mistakes item={r} />
                     <span>
                       正确 {r.correct} 字符 · 最长连对 {r.bestStreak}
+                      {r.peakTempo && ' · 最高曲速 ' + r.peakTempo.toFixed(2) + '×'}
                     </span>
                     {r.attempts > r.hits && (
                       <button className="button secondary" onClick={() => repeat(r)}>

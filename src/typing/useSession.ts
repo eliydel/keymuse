@@ -1,11 +1,19 @@
-import { useEffect, useRef, useState } from 'react'
-import { Session, defaults, rehearsal, type Result, type Config } from './session.ts'
+import { useEffect, useState } from 'react'
+import {
+  Session,
+  defaults,
+  rehearsal,
+  nextLesson,
+  pendingPinyin,
+  type Result,
+  type Config,
+} from './session.ts'
+import { readingsFor } from './readings.ts'
 import { useStore } from '../store.ts'
 
-export function useSession(strict: boolean) {
+export function useSession(strict: boolean, notify: (message: string) => void, onMistake: () => void) {
   const [config, saveConfig] = useStore('lesson', defaults)
   const [results, setResults] = useStore<Result[]>('results', [])
-  const counter = useRef(0)
   const [s, setSession] = useState(() => new Session(config))
   const [done, setDone] = useState<Result>()
   const [now, tick] = useState(performance.now())
@@ -53,7 +61,16 @@ export function useSession(strict: boolean) {
       record(t)
       return
     }
+    if (pendingPinyin(s, text)) {
+      notify('正在练习中文，请切回中文输入法后继续')
+      return
+    }
+    if (s.config.lesson === 'zhPhrases' && text === ' ' && s.phraseEnd(s.typed.length - 1)) return
+    // Judge the committed text, never the raw pinyin or the candidate key.
+    // A multi-character IME commit produces at most one missed-note slide.
+    const errors = s.attempts - s.hits
     s.type(text, t, strict)
+    if (s.attempts - s.hits > errors) onMistake()
     if (!s.next) record(t)
     else tick(t)
   }
@@ -61,10 +78,15 @@ export function useSession(strict: boolean) {
     const returning = s.config.rehearsing && !!settings.lesson
     const merged = { ...(returning ? config : s.config), ...settings }
     if (settings.lesson) delete merged.rehearsing
-    if (next) counter.current++
+    const library = readingsFor(merged.lesson)
+    if (settings.article === undefined && !returning) {
+      const samePiece = library[s.article]?.title === readingsFor(s.config.lesson)[s.article]?.title
+      if (settings.lesson && merged.lesson !== s.config.lesson) merged.article = samePiece ? s.article : 0
+      else if (next) merged.article = library.length ? (s.article + 1) % library.length : s.article + 1
+    }
     setDone(undefined)
     if (!merged.rehearsing) saveConfig(merged)
-    setSession(new Session(merged, counter.current))
+    setSession(new Session(merged))
     tick(performance.now())
   }
   function repeat(item: Result) {
@@ -85,7 +107,7 @@ export function useSession(strict: boolean) {
     savedText: config.custom,
     nextSet() {
       if (s.config.rehearsing) reset(config)
-      else reset(s.config.lesson === 'custom' ? { lesson: 'words', duration: 30 } : {}, true)
+      else reset(nextLesson(s.config, s.unit), true)
     },
     resume() {
       const t = performance.now()

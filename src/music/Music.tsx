@@ -11,11 +11,17 @@ import {
   FileAudio,
   Repeat2,
   Sparkles,
+  SlidersHorizontal,
+  ChevronRight,
 } from 'lucide-react'
 import { Dialog, Switcher, IconButton } from '../ui/controls.tsx'
 import { useStore } from '../store.ts'
 import { MusicPlayer } from './player.ts'
-import { tracks, musicDefaults, sourceURL, type MusicPrefs, type Song } from './tracks.ts'
+import { TempoMeter } from './TempoMeter.tsx'
+import { profileFor } from './tempo.ts'
+import { TempoPanel } from './TempoPanel.tsx'
+import type { TempoProfile } from './tracks.ts'
+import { tracks, musicDefaults, openingTrack, sourceURL, type MusicPrefs, type Song } from './tracks.ts'
 import type { KeySound } from '../keyboard/sound.ts'
 import './music.css'
 
@@ -31,18 +37,21 @@ export function useMusic(audio: KeySound, muted: boolean, unmute: () => void, no
       saved.motion
     )
       return musicDefaults
-    return saved
+    const { ceiling, ...rest } = saved as MusicPrefs & { ceiling?: number }
+    const migrated = ceiling === 1 ? { base: 1, slope: 0, ceiling: 1 } : { ceiling }
+    return { ...rest, track: openingTrack(rest.track), tempo: profileFor(rest.tempo ?? migrated) }
   })
+  const [trial, setTrial] = useState<TempoProfile>()
   const [custom, setCustom] = useState<{ name: string; count: number; selected: boolean }>()
   const [previewing, setPreviewing] = useState(false)
-  const [flowing, setFlowing] = useState(false)
-  const [engine] = useState(() => new MusicPlayer(() => audio.init(), notify, setPreviewing, setFlowing))
+  const [rate, setRate] = useState(0)
+  const [engine] = useState(() => new MusicPlayer(() => audio.init(), notify, setPreviewing, setRate))
   const track: Song = custom?.selected ? 'local' : settings.track
-  const music = { ...settings, track }
+  const music = { ...settings, track, tempo: trial ?? settings.tempo }
   const enabled = music.enabled && music.volume > 0 && !muted
   useEffect(() => {
     engine.configure({ ...music, enabled })
-  }, [engine, settings, track, enabled, custom])
+  }, [engine, settings, track, enabled, custom, trial])
   useEffect(() => {
     const unlock = () => engine.unlock()
     const visibility = () => engine.hide(document.hidden)
@@ -75,7 +84,23 @@ export function useMusic(audio: KeySound, muted: boolean, unmute: () => void, no
   return {
     music,
     apply,
-    flowing,
+    nextSong() {
+      const list: { id: Song; name: string }[] = [...tracks]
+      if (custom) list.push({ id: 'local', name: custom.name })
+      const current = list.findIndex((item) => item.id === track)
+      const next = list[(current + 1) % list.length]
+      apply({ track: next.id })
+      notify('已切换到「' + next.name + '」')
+    },
+    flowing: rate > 0,
+    rate,
+    setTrial,
+    trial,
+    saved: settings.tempo,
+    saveTempo: (tempo: TempoProfile) => {
+      set((old) => ({ ...old, tempo }))
+      setTrial(undefined)
+    },
     enabled,
     engine,
     previewing,
@@ -95,6 +120,9 @@ export function MusicDialog({ control: c, close, volume, setVolume }: Props) {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [reset, setReset] = useState(false)
+  const [editing, setEditing] = useState(false)
+  const [notice, setNotice] = useState('')
+  const before = useRef<TempoProfile | undefined>(undefined)
   const file = useRef<HTMLInputElement>(null)
   const follow = music.mode === 'keys'
   const current = tracks.find((t) => t.id === music.track)
@@ -103,19 +131,21 @@ export function MusicDialog({ control: c, close, volume, setVolume }: Props) {
     return () => engine.endAudition()
   }, [engine])
   useEffect(() => {
-    if (!enabled || !follow || busy) return
+    if (!enabled || busy || editing) return
     const play = (e: KeyboardEvent) => {
       if (e.ctrlKey || e.altKey || e.metaKey || e.repeat || e.isComposing || !/^Key[A-Z]$/.test(e.code))
         return
       e.preventDefault()
       setReset(false)
-      engine.strike()
+      setNotice('')
+      engine.strike(e.timeStamp)
     }
     window.addEventListener('keydown', play)
     return () => window.removeEventListener('keydown', play)
-  }, [engine, enabled, follow, busy])
+  }, [engine, enabled, busy, editing])
   const choose = (id: Song) => {
     setError('')
+    setNotice('')
     engine.preview(false)
     apply({ track: id })
     setReset(false)
@@ -140,6 +170,27 @@ export function MusicDialog({ control: c, close, volume, setVolume }: Props) {
       </label>
     )
   }
+  if (editing)
+    return (
+      <TempoPanel
+        value={music.tempo}
+        saved={c.saved}
+        rate={c.rate}
+        engine={engine}
+        enabled={enabled}
+        enable={() => apply({ enabled: true })}
+        change={c.setTrial}
+        finish={(action) => {
+          engine.stop()
+          if (action === 'save') {
+            c.saveTempo(music.tempo)
+            setNotice('已设为默认，下次打开自动使用。')
+          } else if (action === 'cancel') c.setTrial(before.current)
+          else setNotice('仅本次使用，默认设置不变。')
+          setEditing(false)
+        }}
+      />
+    )
   return (
     <Dialog title="按键音乐" close={close}>
       <div className="music-sheet">
@@ -156,11 +207,19 @@ export function MusicDialog({ control: c, close, volume, setVolume }: Props) {
           </div>
           <Switcher label="开启音乐" value={enabled} onChange={(v) => apply({ enabled: v })} />
         </div>
-        <p className="music-help">
-          {follow
-            ? '慢打时逐音跟弹，1 秒内按 4 键接入整首原曲。停手后渐弱。'
-            : '完整循环播放录音，切到其他标签页时暂停。'}
-        </p>
+        {follow ? (
+          <div className="music-row smooth-option">
+            <div>
+              <b>慢打连奏</b>
+              <p className="music-help">
+                {music.smooth ? '音符自然重叠，错音会跑调下滑。' : '逐音跟弹，1 秒内连按 4 键后持续连奏。'}
+              </p>
+            </div>
+            <Switcher label="慢打连奏" value={music.smooth} onChange={(smooth) => apply({ smooth })} />
+          </div>
+        ) : (
+          <p className="music-help">按键时播放整曲，停手暂停，继续打字从原处接上。</p>
+        )}
         <div className="music-list" role="group" aria-label="选择乐曲">
           {tracks.map((item, i) => (
             <button
@@ -234,16 +293,29 @@ export function MusicDialog({ control: c, close, volume, setVolume }: Props) {
                 disabled={!enabled || busy}
                 onClick={() => {
                   setReset(false)
+                  setNotice('')
                   engine.strike()
                 }}
               >
                 <Piano />
                 试弹
               </button>
+              <button
+                className="small-link"
+                disabled={!enabled || busy}
+                onClick={() => {
+                  engine.hearGlide(true)
+                  setReset(false)
+                  setNotice('练习中打错字，会听到这个下滑音。')
+                }}
+              >
+                试听错音
+              </button>
               <IconButton
                 title="从第一个音重来"
                 onClick={() => {
                   engine.reset()
+                  setNotice('')
                   setReset(true)
                 }}
               >
@@ -260,17 +332,47 @@ export function MusicDialog({ control: c, close, volume, setVolume }: Props) {
             </div>
           )}
         </div>
-        <div className="music-footnote" role="status">
-          {error ||
-            (reset
-              ? '下次按键将从第一个音开始。'
-              : c.flowing
-                ? '原曲连奏中 · 停手后渐弱'
-                : follow && enabled && !custom
-                  ? '按字母键或点击「试弹」听效果，不计入练习。'
-                  : '本地乐曲仅本次有效，不会上传。')}
+        <div className="music-footnote">
+          <span role="status">
+            {error ||
+              notice ||
+              (reset
+                ? '下次按键将从第一个音开始。'
+                : c.flowing
+                  ? follow
+                    ? '正在连奏'
+                    : '正在循环播放'
+                  : !enabled
+                    ? '打开音乐后即可试听。'
+                    : music.track === 'local'
+                      ? '导入的乐曲仅本次有效，不会上传。'
+                      : follow
+                        ? '按字母键或点击「试弹」听效果，不计入练习。'
+                        : '按字母键试听，停手时音乐会淡出。')}
+          </span>
+          {c.flowing && <TempoMeter rate={c.rate} ceiling={music.tempo.ceiling} />}
         </div>
         <div className="music-mix">
+          <button
+            className="tempo-open"
+            aria-label="手速与曲速"
+            disabled={busy}
+            onClick={() => {
+              engine.stop()
+              before.current = c.trial
+              setReset(false)
+              setNotice('')
+              setError('')
+              setEditing(true)
+            }}
+          >
+            <SlidersHorizontal />
+            <b>手速与曲速</b>
+            <span>
+              {music.tempo.reference} 键/秒 → {music.tempo.base.toFixed(2)}×
+            </span>
+            <ChevronRight />
+          </button>
           {range('音乐音量', enabled ? music.volume : 0, (v) => apply({ volume: v, enabled: v > 0 }))}
           {follow &&
             range(
@@ -302,13 +404,17 @@ export function MusicDialog({ control: c, close, volume, setVolume }: Props) {
             </a>
           </p>
           <p>
-            原录音转为单声道、调整音量并转码。跟弹时按曲序分段、添加尾音滑音和空间效果。
-            {current && (
+            以上三首录音转为单声道、调整音量并转码。跟弹的钟琴音采自 Music Box
+            Theme，经移调、滑音和混响处理。
+            {current && current.isrc && (
               <a href={sourceURL(current.id)} target="_blank" rel="noreferrer">
                 查看这首原曲
               </a>
             )}
           </p>
+          {tracks.some((track) => track.id === 'farewell') && (
+            <p>《诀别书》 · 邓垚，来自本机文件，仅限个人使用。</p>
+          )}
         </details>
       </div>
     </Dialog>

@@ -10,6 +10,7 @@ import {
 } from 'react'
 import {
   Music2,
+  SkipForward,
   Maximize,
   Minimize,
   Settings2,
@@ -57,11 +58,15 @@ export function Header({
   notify,
   musicOn,
   flowing,
+  rate,
   music,
+  nextSong,
 }: {
   musicOn: boolean
   flowing: boolean
+  rate: number
   music: () => void
+  nextSong?: () => void
   page: Page
   open: (p: Page) => void
   mute: boolean
@@ -104,15 +109,35 @@ export function Header({
           className={musicOn ? 'music-enabled' : ''}
         >
           {flowing ? (
-            <span role="status" aria-label="原曲连奏中" className="music-levels">
+            <span
+              role="status"
+              aria-label="原曲连奏中"
+              className="music-levels"
+              style={{ '--pulse': 0.49 / rate + 's' } as React.CSSProperties}
+            >
               {[0, 1, 2, 3, 4].map((i) => (
                 <i key={i} />
               ))}
+              {page !== 'practice' && (
+                <span className="level-rate" aria-hidden>
+                  {rate.toFixed(2)}×
+                </span>
+              )}
             </span>
           ) : (
             <Music2 />
           )}
         </IconButton>
+        {nextSong && (
+          <IconButton
+            title="下一首"
+            className="music-next"
+            onMouseDown={(e) => e.preventDefault()}
+            onClick={nextSong}
+          >
+            <SkipForward />
+          </IconButton>
+        )}
         <IconButton title={mute ? '开启声音' : '静音'} onClick={toggle}>
           {mute ? <VolumeX /> : <Volume2 />}
         </IconButton>

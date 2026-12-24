@@ -1,0 +1,246 @@
+.tempo-open,
+.tempo-audition,
+.tempo-readout,
+.tempo-presets,
+.calibrate-row,
+.tempo-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.tempo-open {
+  padding: 6px 0;
+  font-size: 14px;
+  line-height: 1.5;
+  color: var(--ink);
+}
+.tempo-open svg {
+  width: 16px;
+  height: 16px;
+}
+.tempo-open span {
+  margin-left: auto;
+  font-size: 13px;
+  color: var(--sub);
+  font-variant-numeric: tabular-nums;
+}
+.tempo-open:hover b,
+.tempo-open:hover span,
+.tempo-open > svg:first-child {
+  color: var(--pink);
+}
+.tempo-panel {
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+}
+.tempo-audition {
+  border-radius: 15px;
+  padding: 10px 13px;
+  background: color-mix(in srgb, var(--pink) 9%, transparent);
+  justify-content: space-between;
+}
+.tempo-readout {
+  font-size: 21px;
+  font-weight: 720;
+  gap: 12px;
+  letter-spacing: -0.4px;
+}
+.tempo-readout svg {
+  width: 18px;
+  height: 18px;
+  color: var(--soft);
+}
+.tempo-readout svg:first-child {
+  color: var(--pink);
+  width: 24px;
+  height: 24px;
+}
+.tempo-readout small {
+  font-size: 12px;
+  color: var(--sub);
+  font-weight: 520;
+  letter-spacing: 0;
+}
+.tempo-readout span:last-child {
+  min-width: 3.3em;
+}
+.tempo-panel .small-link {
+  padding-inline: 3px;
+  white-space: nowrap;
+}
+.tempo-panel .tap-tempo {
+  font-weight: 650;
+  padding: 6px 12px;
+  color: var(--ink);
+  background: var(--panel);
+  border-radius: 10px;
+  touch-action: manipulation;
+  box-shadow: 0 1px 6px #321c3212;
+}
+.calibrate-row,
+.tempo-presets {
+  justify-content: space-between;
+}
+.calibrate-row {
+  min-height: 52px;
+  margin: 3px 0 8px;
+}
+.calibrate-row span,
+.tempo-rule {
+  font-size: 12px;
+  color: var(--sub);
+  line-height: 1.6;
+}
+.calibrate-row .small-link {
+  color: var(--pink);
+}
+.tempo-sliders {
+  display: grid;
+  gap: 16px;
+  padding-top: 7px;
+}
+.tempo-control {
+  display: grid;
+  align-items: center;
+  grid-template-columns: 4.5em minmax(0, 1fr) 6.1em;
+  gap: 9px;
+}
+.tempo-control input {
+  margin: 0;
+  width: 100%;
+  min-width: 0;
+}
+.tempo-control output {
+  font-weight: 650;
+  text-align: right;
+  font-size: 13px;
+}
+.tempo-rule {
+  margin: 20px 0 10px;
+}
+.tempo-examples {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  border-block: 1px solid var(--line);
+  padding: 14px 0;
+}
+.tempo-examples div {
+  display: grid;
+  gap: 3px;
+  text-align: center;
+}
+.tempo-examples small {
+  color: var(--sub);
+  font-size: 12px;
+}
+.tempo-examples strong {
+  font-weight: 700;
+  font-size: 19px;
+}
+.tempo-examples .reference strong {
+  color: var(--pink);
+}
+.gap-control {
+  margin: 15px 0 4px;
+}
+.gap-control > div {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.gap-control b {
+  font-weight: 550;
+}
+.gap-control p {
+  margin: 7px 0 0;
+  color: var(--sub);
+  font-size: 12px;
+  line-height: 1.5;
+}
+.tempo-panel .gap-control .choices button {
+  padding: 7px clamp(5px, 1.7vw, 11px);
+  font-size: 12px;
+  white-space: nowrap;
+}
+.tempo-presets {
+  margin: 6px 0 18px;
+}
+.tempo-actions {
+  gap: 12px;
+}
+.tempo-actions button {
+  flex: 1;
+}
+@media (max-width: 460px) {
+  .tempo-panel,
+  .tempo-open,
+  .tempo-open span {
+    font-size: 12px;
+  }
+  .tempo-readout {
+    font-size: 17px;
+    gap: 7px;
+  }
+  .tempo-readout > svg:first-child {
+    display: none;
+  }
+  .tempo-readout small,
+  .tempo-control output,
+  .tempo-panel .small-link {
+    font-size: 12px;
+  }
+  .tempo-panel .tap-tempo {
+    padding: 4px 8px;
+  }
+  .tempo-control {
+    grid-template-columns: 4em minmax(0, 1fr) 6.3em;
+    gap: 6px;
+  }
+  .tempo-actions {
+    gap: 8px;
+  }
+  .tempo-actions .button {
+    padding: 0 8px;
+    font-size: 13px;
+    height: 42px;
+  }
+  .tempo-open {
+    gap: 4px;
+  }
+  .tempo-actions svg {
+    width: 16px;
+  }
+  .tempo-audition {
+    padding-inline: 9px;
+  }
+}
+@media (max-width: 360px) {
+  .tempo-panel .tap-tempo svg {
+    display: none;
+  }
+}
+@media (max-height: 670px) {
+  .dialog:has(.tempo-panel) .dialog-body {
+    padding: 16px 18px;
+  }
+  .dialog:has(.tempo-panel) .dialog-title {
+    margin-bottom: 11px;
+  }
+  .tempo-sliders {
+    gap: 12px;
+  }
+  .tempo-presets {
+    margin: 0 0 10px;
+  }
+  .tempo-examples {
+    padding: 10px 0;
+  }
+  .tempo-rule {
+    margin: 14px 0 8px;
+  }
+  .calibrate-row {
+    margin-bottom: 3px;
+  }
+}

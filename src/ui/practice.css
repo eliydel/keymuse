@@ -104,6 +104,92 @@
   height: 17px;
   stroke-width: 2;
 }
+.lesson-controls .reading-button {
+  gap: 7px;
+  max-width: min(21vw, 276px);
+}
+.reading-button > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.reading-button svg {
+  flex-shrink: 0;
+}
+.reading-list .option > span {
+  flex: 1;
+  justify-content: space-between;
+  gap: 18px;
+}
+.reading-list .option:not([aria-pressed='true']) {
+  padding-right: 45px;
+}
+.reading-list .option small {
+  color: var(--soft);
+  white-space: nowrap;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+.text-track [data-phrase-end] {
+  margin-inline-end: 0.52em;
+}
+.text-track.han [data-phrase-end] {
+  margin-inline-end: 0.68em;
+}
+@media (max-width: 380px) {
+  .reading-list .option {
+    font-size: 12px;
+  }
+  .topbar:has(.music-next) .brand span {
+    font-size: 20px;
+  }
+  .topbar:has(.music-next) .brand img {
+    width: 28px;
+    height: 28px;
+  }
+  .utilities:has(.music-next) .icon-btn {
+    width: 32px;
+    min-width: 32px;
+    height: 36px;
+  }
+}
+@media (min-width: 761px) and (max-width: 1080px) {
+  .lesson-controls .reading-button > span {
+    display: none;
+  }
+  .lesson-controls .reading-button {
+    padding-inline: 4px;
+  }
+  .lesson-controls {
+    gap: 1px;
+  }
+}
+@media (max-width: 760px) {
+  .lesson-controls .reading-button {
+    max-width: min(34vw, 195px);
+  }
+  .lesson-controls .pop-wrap:has(.reading-button) {
+    margin-right: 0;
+  }
+}
+@media (max-width: 490px) {
+  .lesson-controls .reading-button > span {
+    display: none;
+  }
+  .reading-list .option {
+    padding-inline: 10px;
+  }
+  .reading-list .option > span {
+    gap: 10px;
+  }
+  .reading-list .option:not([aria-pressed='true']) {
+    padding-right: 42px;
+  }
+  .lesson-controls .reading-button {
+    gap: 4px;
+    padding-right: 4px;
+  }
+}
 .prompt {
   position: relative;
 }

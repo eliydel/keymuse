@@ -28,6 +28,7 @@ import {
   artworks,
   scenes,
   switches,
+  getSwitch,
   groupColor,
   swatches,
   getTheme,
@@ -157,7 +158,7 @@ type Props = {
   prefs: Prefs
   setPrefs: (p: Partial<Prefs>) => void
   pick: (b: BoardId) => void
-  preview: (s: Switch) => void
+  preview: (s: Switch, single?: boolean) => void
   notify: (m: string) => void
   practice: () => void
   download: () => void
@@ -365,6 +366,7 @@ export function Workshop(p: Props) {
                   <button
                     key={s.id}
                     className="switch-option"
+                    title={'试听实录 · ' + s.recording}
                     aria-pressed={d.switchId === s.id}
                     onClick={() => {
                       change({ switchId: s.id })
@@ -395,10 +397,13 @@ export function Workshop(p: Props) {
                     aria-label="键音音量"
                     value={prefs.muted ? 0 : Math.round(prefs.volume * 100)}
                     onChange={(e) => setPrefs({ volume: +e.target.value / 100, muted: false })}
+                    onPointerUp={() => {
+                      if (prefs.volume && !prefs.muted) p.preview(getSwitch(d), true)
+                    }}
                   />
                   {prefs.muted ? 0 : Math.round(prefs.volume * 100)}%
                 </label>
-                <small>点击轴体试听模拟键音</small>
+                <small aria-live="polite">实录 · {getSwitch(d).recording}　敲键试音</small>
               </div>
             </>
           )}

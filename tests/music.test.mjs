@@ -16,6 +16,7 @@ import {
 test('every song uses a local MP3 with chronological notes and credits', () => {
   assert.equal(musicDefaults.track, 'clear-waters')
   assert.equal(musicDefaults.mode, 'keys')
+  assert.equal(musicDefaults.smooth, true)
   for (const song of tracks) {
     const file = readFileSync(new URL('../public/music/' + song.id + '.mp3', import.meta.url))
     assert.ok(file.length > 400000)
@@ -68,15 +69,16 @@ test('four keys in one second start legato, including the boundary', () => {
   )
 })
 
-test('one word break stays musical while a slowdown or a pause exits legato', () => {
+test('legato is discarded at the idle boundary, then requires four fresh keys', () => {
   const phrase = new Cadence()
   for (const t of [0, 185, 345, 525]) phrase.hit(t)
-  assert.equal(phrase.hit(1320), true)
-  assert.equal(phrase.hit(1450), true)
-  assert.equal(phrase.hit(2000), true)
-  assert.equal(phrase.hit(2590), false)
-  for (const t of [2700, 2800, 2900]) phrase.hit(t)
-  assert.equal(phrase.flowing, true)
+  assert.equal(phrase.hit(715), true)
+  assert.equal(phrase.hit(1105), true)
+  assert.equal(phrase.hit(2005), false)
+  assert.deepEqual(
+    [2110, 2280, 2410].map((t) => phrase.hit(t)),
+    [false, false, true],
+  )
   assert.equal(phrase.hit(4700), false)
   assert.equal(phrase.hit(4750), false)
 })
